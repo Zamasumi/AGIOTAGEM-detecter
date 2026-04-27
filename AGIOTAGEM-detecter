@@ -1,0 +1,119 @@
+-- Player Role ESP by Zamasumi
+-- github.com/Zamasumi/Zamasumi-esp
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+
+local function getPos(obj)
+    local ok, pos = pcall(function() return obj.Position end)
+    if ok and pos then return pos end
+    local ok2, part = pcall(function()
+        return obj:FindFirstChild("HumanoidRootPart")
+            or obj:FindFirstChild("Head")
+            or obj:FindFirstChild("Root")
+            or obj:FindFirstChild("Torso")
+            or obj:FindFirstChildWhichIsA("BasePart")
+    end)
+    if ok2 and part then
+        local ok3, p = pcall(function() return part.Position end)
+        if ok3 and p then return p end
+    end
+    return nil
+end
+
+
+local function getW2S(pos)
+    local sp, onScr
+    pcall(function()
+        if type(WorldToScreen) == "function" then
+            sp, onScr = WorldToScreen(pos)
+        else
+            local vp, vis = Camera:WorldToViewportPoint(pos)
+            sp = Vector2.new(vp.X, vp.Y)
+            onScr = vis
+        end
+    end)
+    return sp, onScr
+end
+
+
+local function calcDist(a, b)
+    local dx, dy, dz = a.X-b.X, a.Y-b.Y, a.Z-b.Z
+    return math.floor(math.sqrt(dx*dx + dy*dy + dz*dz) + 0.5)
+end
+
+local espPool = {}
+
+
+local ROLES = {
+    ["IsPoliciaCivil"] = { label = "SHERIFF", color = Color3.fromRGB(0, 150, 255) }, --
+    ["IsAgiota"]       = { label = "MURDERER", color = Color3.fromRGB(255, 0, 0) }   --
+}
+
+task.spawn(function()
+    while true do
+        task.wait(0.05) 
+        pcall(function() Camera = Workspace.CurrentCamera end)
+
+        local success, err = pcall(function()
+            local camPos
+            pcall(function() camPos = Camera.CFrame.Position end)
+            local slot = 0
+
+            for _, player in ipairs(Players:GetPlayers()) do
+                if player == LocalPlayer then continue end
+                
+                
+                local roleData = nil
+                if player:FindFirstChild("IsPoliciaCivil") then
+                    roleData = ROLES["IsPoliciaCivil"]
+                elseif player:FindFirstChild("IsAgiota") then
+                    roleData = ROLES["IsAgiota"]
+                end
+
+                if roleData and player.Character then
+                    local pos = getPos(player.Character)
+                    if not pos then continue end
+                    
+                    local sp, onScr = getW2S(pos + Vector3.new(0, 3, 0))
+                    if not onScr or not sp then continue end
+
+                    slot = slot + 1
+                    
+                   
+                    if not espPool[slot] then
+                        local dr = Drawing.new("Text")
+                        dr.Center = true
+                        dr.Outline = true
+                        espPool[slot] = dr
+                    end
+
+                    local label = roleData.label
+                    if camPos then
+                        label = label .. " [" .. calcDist(pos, camPos) .. "m]"
+                    end
+
+                    local dr = espPool[slot]
+                    dr.Text = label
+                    dr.Position = sp
+                    dr.Size = 18
+                    dr.Color = roleData.color
+                    dr.Visible = true
+                end
+            end
+
+            
+            for i = slot + 1, #espPool do
+                espPool[i].Visible = false
+            end
+        end)
+        
+       
+        if not success then 
+            -- warn("ESP Loop Error: " .. tostring(err)) 
+        end
+    end
+end)
